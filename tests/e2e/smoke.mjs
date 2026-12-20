@@ -54,6 +54,60 @@ const noOverflow = p => p.evaluate(() => document.documentElement.scrollWidth <=
   await p.context().close();
 }
 
+// ---------- Write ----------
+{
+  const p = await open('?test#m-7-8-write');
+  const groupings = p.locator('.groupings button');
+  check((await groupings.allInnerTexts()).join() === '2+2+3,3+2+2,2+3+2', 'Write shows the 7/8 groupings');
+  check(await groupings.nth(0).getAttribute('aria-pressed') === 'true', 'default grouping selected');
+  const cell = (bar, beat) => p.locator(`#grid .cell[data-bar="${bar}"][data-beat="${beat}"]`);
+  await cell(0, 4).click();
+  check(await cell(0, 4).evaluate(e => e.classList.contains('selected')), 'tapping a beat selects it');
+  check((await p.locator('#beat-label').innerText()).includes('beat 5'), 'picker says which beat');
+  await p.locator('.picker button', { has: p.locator('b', { hasText: /^6m$/ }) }).click();
+  check((await cell(0, 4).locator('.chip').textContent()).trim() === '6m · Fm', `picked chord shows number and name (${await cell(0, 4).locator('.chip').textContent()})`);
+  await groupings.nth(1).click();
+  check((await cell(0, 4).locator('.chip').count()) === 1, 'regrouping keeps the chord on its beat');
+  await p.locator('button', { hasText: 'More' }).click();
+  await p.locator('.chips button', { has: p.locator('b', { hasText: /^m9$/ }) }).click();
+  check((await cell(0, 4).locator('.chip').textContent()).trim() === '6m9 · Fm9', `More → m9 changes the chord (${await cell(0, 4).locator('.chip').textContent()})`);
+  await p.locator('button[aria-label="Play"]').click();
+  await p.waitForSelector('button[aria-label="Stop"]');
+  await p.waitForTimeout(900);
+  check(await p.locator('#grid .cell.playing').count() === 1, 'playing lights the current beat');
+  await p.locator('button[aria-label="Stop"]').click();
+  check(await p.locator('button[aria-label="Play"]').count() === 1, 'Stop returns to Play');
+  // keyboard: plug one in, play Ab-C-Eb-G on beat 1
+  await cell(0, 0).click();
+  await p.evaluate(() => {
+    const inp = { name: 'Test keys', onmidimessage: null };
+    window.__oddtime.hub.attach({ inputs: new Map([['k', inp]]), onstatechange: null });
+    for (const n of [56, 60, 63, 67]) inp.onmidimessage({ data: [0x90, n, 100], timeStamp: performance.now() });
+    setTimeout(() => { for (const n of [56, 60, 63, 67]) inp.onmidimessage({ data: [0x80, n, 0], timeStamp: performance.now() }); }, 300);
+  });
+  await p.waitForTimeout(500);
+  check((await p.locator('#status').innerText()).includes('Keyboard: Test keys'), 'plugging in a keyboard updates the status pill');
+  check((await cell(0, 0).locator('.chip').textContent()).trim() === '1maj7 · Abmaj7', `a chord played on the keyboard lands on the selected beat (${await cell(0, 0).locator('.chip').textContent()})`);
+  check(await cell(0, 3).evaluate(e => e.classList.contains('selected')), 'selection moves to the next group start');
+  await p.reload(); await p.waitForSelector('#grid .cell');
+  check((await cell(0, 4).locator('.chip').count()) === 1, 'unsaved work survives a reload');
+  await p.fill('#name', 'Test 7');
+  await p.locator('button', { hasText: 'Save' }).click();
+  await p.goto(BASE + '?test#mine'); await p.waitForSelector('.item');
+  check((await p.locator('.item').allInnerTexts()).some(t => t.includes('Test 7')), 'saved progression is listed');
+  await p.reload(); await p.waitForSelector('.item');
+  check((await p.locator('.item').allInnerTexts()).some(t => t.includes('Test 7')), 'still listed after reload');
+  await p.locator('button', { hasText: 'Copy all as text' }).click();
+  await p.waitForTimeout(300);
+  check(await p.locator('#backup-out').isVisible() || (await p.locator('#backup-msg').innerText()).includes('Copied'), 'backup copies or shows the text');
+  await p.locator('button', { hasText: 'Delete' }).first().click();
+  await p.locator('button', { hasText: 'Really delete' }).first().click();
+  check(!(await p.locator('.item').allInnerTexts()).some(t => t.includes('Test 7')), 'delete asks once, then removes');
+  check(await noOverflow(p), 'My progressions fits the phone');
+  check(p.errors.length === 0, `Write: no console errors (${p.errors.join(' | ')})`);
+  await p.context().close();
+}
+
 await browser.close();
 srv?.kill();
 if (failures.length) { console.log(`\n${failures.length} failed`); process.exit(1); }

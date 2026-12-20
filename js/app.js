@@ -11,6 +11,7 @@ import * as meter from './ui/meter.js';
 
 const store = createStore();
 const hub = new InputHub();
+if (new URLSearchParams(location.search).has('test')) window.__oddtime = { store, hub };
 
 // Status pill: which input is live.
 const pill = document.getElementById('status'), pillText = document.getElementById('status-text');
