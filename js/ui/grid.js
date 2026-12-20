@@ -3,6 +3,7 @@ import { groupSizes } from '../meters.js';
 import { groupColor, countWords } from '../count.js';
 import { parseChordNum, chordName } from '../theory.js';
 import { chordAt } from '../progression.js';
+import { getContext } from '../audio/engine.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const chordText = (num, key) => `${num} · ${chordName(parseChordNum(num), key)}`;
@@ -45,3 +46,20 @@ export function countLine(meterId, grouping) {
 
 // Run fn when the audio clock reaches `time` (to light a beat as it sounds).
 export function atTime(ctx, time, fn) { setTimeout(fn, Math.max(0, (time - ctx.currentTime) * 1000)); }
+
+// Play/Stop button wired to a Player: lights each beat on the grid as it sounds.
+export function playButton(btn, player, grid, getP, sound, opts = {}) {
+  const show = on => {
+    btn.setAttribute('aria-label', on ? 'Stop' : 'Play'); btn.textContent = on ? '■' : '▶';
+    if (!on) grid.querySelectorAll('.playing').forEach(c => c.classList.remove('playing'));
+  };
+  player.onStop = () => show(false);
+  btn.onclick = async () => {
+    if (player.playing) { player.stop(); show(false); return; }
+    show(true);
+    await sound();
+    if (btn.getAttribute('aria-label') !== 'Stop') return; // stopped while sound was loading
+    player.play(getP(), { ...opts, onStep: s => { atTime(getContext(), s.time, () => { if (player.playing) markCell(grid, s.bar, s.beat, 'playing'); }); opts.onStep?.(s); } });
+  };
+  return show;
+}

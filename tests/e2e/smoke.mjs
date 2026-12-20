@@ -108,6 +108,32 @@ const noOverflow = p => p.evaluate(() => document.documentElement.scrollWidth <=
   await p.context().close();
 }
 
+// ---------- Hear ----------
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await ctx.route('https://open.spotify.com/**', r => r.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  const p = await open('#m-9-8-hear', { ctx });
+  check((await p.locator('#view').innerText()).includes('Nine eighth notes a bar'), 'Hear shows the explanation');
+  const frame = p.locator('iframe[src^="https://open.spotify.com/embed/track/7CrNF9zL7tIQ2269DVxzST"]');
+  check(await frame.count() === 1 && await frame.getAttribute('loading') === 'lazy', 'song is a lazy Spotify embed');
+  check(await p.locator('a[href="https://open.spotify.com/track/7CrNF9zL7tIQ2269DVxzST"]', { hasText: 'Open in Spotify' }).count() === 1, 'Open in Spotify link');
+  check((await p.locator('.song').innerText()).includes('Section only, starts at 0:00'), 'section-only songs say where to start');
+  check(await p.locator('.groupings button').count() === 2, 'demo has the grouping switch');
+  await p.locator('.groupings button', { hasText: '2+2+2+3' }).click();
+  check(await p.locator('.groupings button[aria-pressed="true"]').innerText() === '2+2+2+3', 'grouping switch changes the demo');
+  check(await p.locator('.layers button').count() === 4, 'demo has layer toggles');
+  await p.locator('button[aria-label="Play"]').click();
+  await p.waitForSelector('button[aria-label="Stop"]');
+  await p.waitForTimeout(900);
+  check(await p.locator('#grid .cell.playing').count() === 1, 'demo lights the playing beat');
+  await p.locator('button[aria-label="Stop"]').click();
+  check(await noOverflow(p), 'Hear fits the phone');
+  check(p.errors.length === 0, `Hear: no console errors (${p.errors.join(' | ')})`);
+  await p.goto(BASE + '#m-8-4-hear'); await p.waitForSelector('#grid .cell');
+  check((await p.locator('#tab').innerText()).includes('No solid example found yet.'), 'empty meter says so');
+  await ctx.close();
+}
+
 await browser.close();
 srv?.kill();
 if (failures.length) { console.log(`\n${failures.length} failed`); process.exit(1); }

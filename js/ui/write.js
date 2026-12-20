@@ -4,8 +4,7 @@ import { KEYS, QUALITIES, PICKER, BORROWED, parseChordNum, formatChordNum, chord
 import { newProgression, setChord, clearChord, setGrouping, setBars } from '../progression.js';
 import { ChordCapture } from '../input.js';
 import { Player } from '../audio/player.js';
-import { getContext } from '../audio/engine.js';
-import { renderGrid, markCell, countLine, atTime, esc } from './grid.js';
+import { renderGrid, countLine, esc, playButton } from './grid.js';
 
 const LAYERS = ['drums', 'bass', 'count', 'click'];
 const qLabel = q => q || 'maj';
@@ -98,16 +97,7 @@ export function mount(root, ctx) {
   };
   $('#new').onclick = () => { sel = { bar: 0, beat: 0 }; change(newProgression(meter.id)); $('#name').value = ''; $('#save-msg').textContent = ''; };
 
-  const playBtn = $('#play');
-  const showPlaying = on => { playBtn.setAttribute('aria-label', on ? 'Stop' : 'Play'); playBtn.textContent = on ? '■' : '▶'; if (!on) grid.querySelectorAll('.playing').forEach(c => c.classList.remove('playing')); };
-  player.onStop = () => showPlaying(false);
-  playBtn.onclick = async () => {
-    if (player.playing) { player.stop(); showPlaying(false); return; }
-    showPlaying(true);
-    await ctx.sound();
-    if (playBtn.getAttribute('aria-label') !== 'Stop') return; // stopped while sound was loading
-    player.play(p, { onStep: s => atTime(getContext(), s.time, () => { if (player.playing) markCell(grid, s.bar, s.beat, 'playing'); }) });
-  };
+  playButton($('#play'), player, grid, () => p, ctx.sound);
 
   // A chord played on the keyboard lands on the selected beat, then the selection moves to the next group start.
   const capture = new ChordCapture({
