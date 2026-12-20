@@ -134,6 +134,39 @@ const noOverflow = p => p.evaluate(() => document.documentElement.scrollWidth <=
   await ctx.close();
 }
 
+// ---------- Feel ----------
+{
+  const p = await open('?test#m-7-8-feel');
+  check((await p.locator('.steps button').allInnerTexts()).join('|') === '1 · Group starts|2 · Two hands|3 · Chords', 'Feel shows the three steps');
+  check(await p.locator('.pad[data-hand="L"]').count() === 1 && await p.locator('.pad[data-hand="R"]').count() === 1, 'tap mode shows L and R pads');
+  check(+(await p.inputValue('#tempo')) === Math.round(168 * 0.7), 'tempo starts at 70%');
+  await p.locator('button[aria-label="Play"]').click();
+  await p.waitForFunction(() => window.__oddtime.targets?.length >= 4);
+  // hit the first three targets dead on
+  await p.evaluate(() => { const t = window.__oddtime.targets; for (const x of t.slice(0, 3)) window.__oddtime.hub.emitHit({ hand: 'L', note: null, velocity: 1, time: x.time }); });
+  check(await p.locator('#grid .cell.hit-on').count() >= 1, 'an on-time hit lights its beat');
+  await p.evaluate(() => { const x = window.__oddtime.targets[3]; window.__oddtime.hub.emitHit({ hand: 'L', note: null, velocity: 1, time: x.time + 0.09 }); });
+  check(await p.locator('#grid .cell.hit-late').count() === 1 && (await p.locator('.verdict').innerText()).includes('Late'), 'a late hit says late');
+  await p.waitForTimeout(400);
+  await p.locator('button[aria-label="Stop"]').click();
+  check(/\d+ of \d+ on time/.test(await p.locator('#summary').innerText()), `summary after a run (${await p.locator('#summary').innerText()})`);
+  // headphone delay: tap 200 ms late on every click
+  await p.locator('button', { hasText: 'Check headphone delay' }).click();
+  await p.waitForFunction(() => window.__oddtime.clicks?.length === 8);
+  await p.evaluate(() => { for (const c of window.__oddtime.clicks) window.__oddtime.hub.emitHit({ hand: 'R', note: null, velocity: 1, time: c + 0.2 }); });
+  await p.waitForFunction(() => /delay/i.test(document.querySelector('#cal-msg')?.textContent ?? '') && /\d/.test(document.querySelector('#cal-msg').textContent), null, { timeout: 12000 });
+  const ms = await p.evaluate(() => window.__oddtime.store.latencyMs());
+  check(Math.abs(ms - 200) <= 20, `headphone delay stored (${ms} ms)`);
+  await p.locator('button[aria-label="Play"]').click();
+  await p.waitForFunction(() => window.__oddtime.targets?.length >= 2);
+  await p.evaluate(() => { const x = window.__oddtime.targets[1]; window.__oddtime.hub.emitHit({ hand: 'L', note: null, velocity: 1, time: x.time + 0.2 }); });
+  check((await p.locator('.verdict').innerText()).includes('On'), 'with the delay saved, a hit that sounds on time is judged on');
+  await p.locator('button[aria-label="Stop"]').click();
+  check(await noOverflow(p), 'Feel fits the phone');
+  check(p.errors.length === 0, `Feel: no console errors (${p.errors.join(' | ')})`);
+  await p.context().close();
+}
+
 await browser.close();
 srv?.kill();
 if (failures.length) { console.log(`\n${failures.length} failed`); process.exit(1); }
