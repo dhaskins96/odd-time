@@ -27,8 +27,11 @@ export class InputHub {
   constructor({ midiAccess = null, toTime } = {}) {
     this.toTime = toTime ?? (ts => toAudioTime(ts, performance.now(), getContext().currentTime));
     this.listeners = { hit: [], note: [], mode: [] };
-    this.access = midiAccess;
     this.mode = 'tap'; this.deviceName = null;
+    this.attach(midiAccess);
+  }
+  attach(midiAccess) {
+    this.access = midiAccess;
     if (midiAccess) { midiAccess.onstatechange = () => this._scan(); this._scan(); }
   }
   on(type, fn) { this.listeners[type].push(fn); return () => { this.listeners[type] = this.listeners[type].filter(f => f !== fn); }; }

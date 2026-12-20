@@ -37,7 +37,7 @@ export const METERS = Object.entries(G).map(([id, groupings]) => {
   const sizes = groupSizes(groupings[0]).map(numberWord);
   const kind = unit === 8 ? 'eighth notes' : 'beats';
   const felt = sizes.length === 1 ? '' : `, usually felt as ${list(sizes)}`;
-  return { id, num, unit, label: `${num}/${unit}`, groupings, tempo: unit === 8 ? 168 : 84, explain: `${cap(numberWord(num))} ${kind} a bar${felt}.` };
+  return { id, num, unit, label: `${num}/${unit}`, groupings, tempo: unit === 8 ? 168 : 84, explain: id === '4-4' ? 'Four beats a bar, felt in two halves, with the backbeat on two and four.' : `${cap(numberWord(num))} ${kind} a bar${felt}.` };
 });
 
 export const getMeter = id => METERS.find(m => m.id === id);
