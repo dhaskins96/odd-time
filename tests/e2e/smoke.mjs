@@ -77,6 +77,13 @@ const noOverflow = p => p.evaluate(() => document.documentElement.scrollWidth <=
   check(await p.locator('#grid .cell.playing').count() === 1, 'playing lights the current beat');
   await p.locator('button[aria-label="Stop"]').click();
   check(await p.locator('button[aria-label="Play"]').count() === 1, 'Stop returns to Play');
+  // iOS suspends audio when the phone locks; the next Play must bring it back.
+  await p.evaluate(() => window.__oddtime.audio().suspend());
+  await p.locator('button[aria-label="Play"]').click();
+  await p.waitForSelector('button[aria-label="Stop"]');
+  await p.waitForTimeout(300);
+  check(await p.evaluate(() => window.__oddtime.audio().state) === 'running', 'Play resumes sound after the phone was locked');
+  await p.locator('button[aria-label="Stop"]').click();
   // keyboard: plug one in, play Ab-C-Eb-G on beat 1
   await cell(0, 0).click();
   await p.evaluate(() => {

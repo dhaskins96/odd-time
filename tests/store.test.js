@@ -34,3 +34,13 @@ test('remove, visited, latency', () => {
   st.markVisited('7-8'); assert.deepEqual(st.visited(), ['7-8']);
   st.setLatencyMs(180); assert.equal(st.latencyMs(), 180);
 });
+test('a broken saved draft is dropped, not handed to Write', () => {
+  const bad = { ...newProgression('7-8'), chords: { '0-0': { num: 'zz' } } };
+  assert.equal(createStore(mem({ 'oddtime.v1': JSON.stringify({ v: 1, progressions: [], draft: bad }) })).draft(), null);
+  const s = createStore(mem()); s.setDraft(newProgression('7-8')); assert.equal(s.draft().meterId, '7-8');
+});
+test('backup entries with a bad key, tempo or bar count are skipped', () => {
+  const ok = { ...newProgression('7-8'), id: 'a' };
+  const text = JSON.stringify({ progressions: [ok, { ...ok, id: 'b', key: 'H' }, { ...ok, id: 'c', bars: 99 }, { ...ok, id: 'd', tempo: 'fast' }] });
+  assert.equal(createStore(mem()).importText(text).added, 1);
+});

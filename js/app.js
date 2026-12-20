@@ -1,7 +1,7 @@
 import { createStore } from './store.js';
 import { InputHub } from './input.js';
 import { getMeter } from './meters.js';
-import { unlock } from './audio/engine.js';
+import { unlock, getContext } from './audio/engine.js';
 import { loadPiano } from './audio/piano.js';
 import { loadDrums } from './audio/drums.js';
 import { loadVoice } from './audio/voice.js';
@@ -11,7 +11,7 @@ import * as meter from './ui/meter.js';
 
 const store = createStore();
 const hub = new InputHub();
-if (new URLSearchParams(location.search).has('test')) window.__oddtime = { store, hub };
+if (new URLSearchParams(location.search).has('test')) window.__oddtime = { store, hub, audio: getContext };
 
 // Status pill: which input is live.
 const pill = document.getElementById('status'), pillText = document.getElementById('status-text');
@@ -38,7 +38,8 @@ soundBtn.onclick = startSound;
 document.addEventListener('pointerdown', startSound, { once: true });
 document.addEventListener('keydown', startSound, { once: true });
 
-const ctx = { store, hub, sound: startSound, go: h => { location.hash = h; } };
+// Every Play tap resumes audio too: iOS suspends it when the phone locks or another app takes sound.
+const ctx = { store, hub, sound: () => unlock().catch(() => {}).then(startSound), go: h => { location.hash = h; } };
 const view = document.getElementById('view');
 let unmount = null;
 

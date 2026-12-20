@@ -1,13 +1,15 @@
 // Everything saved on this device, in one localStorage key. Never throws: falls back to memory.
 import { getMeter } from './meters.js';
-import { parseChordNum } from './theory.js';
+import { parseChordNum, KEYS } from './theory.js';
 
 const KEY = 'oddtime.v1';
 const empty = () => ({ v: 1, progressions: [], visited: {}, latencyMs: 0, draft: null });
 
-const valid = p => p && typeof p.id === 'string' && getMeter(p.meterId)
-  && getMeter(p.meterId).groupings.includes(p.grouping)
-  && Object.values(p.chords ?? {}).every(c => parseChordNum(c?.num));
+// Anything loaded from storage or pasted text must have this shape before a screen draws it.
+const sound = p => p && getMeter(p.meterId)?.groupings.includes(p.grouping) && KEYS.includes(p.key)
+  && Number.isInteger(p.bars) && p.bars >= 1 && p.bars <= 4 && Number.isFinite(p.tempo) && p.tempo >= 40 && p.tempo <= 240
+  && p.layers && typeof p.layers === 'object' && p.chords && typeof p.chords === 'object' && Object.values(p.chords).every(c => parseChordNum(c?.num));
+const valid = p => sound(p) && typeof p.id === 'string';
 
 export function createStore(storage = globalThis.localStorage) {
   let data;
@@ -29,7 +31,7 @@ export function createStore(storage = globalThis.localStorage) {
     visited: () => Object.keys(data.visited),
     latencyMs: () => data.latencyMs,
     setLatencyMs(ms) { data.latencyMs = ms; write(); },
-    draft: () => data.draft,
+    draft: () => (sound(data.draft) ? data.draft : null),
     setDraft(p) { data.draft = p; write(); },
     exportText: () => JSON.stringify({ v: 1, progressions: data.progressions }),
     importText(text) {
